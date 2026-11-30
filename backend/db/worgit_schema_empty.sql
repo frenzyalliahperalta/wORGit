@@ -1,8 +1,11 @@
 -- =====================================================================
 -- wORGit EMPTY schema  (PostgreSQL 13+ / Supabase)   file 1 of 2
--- Creates a dedicated schema "worgit" with all 20 tables and ZERO rows.
+-- Creates a dedicated schema "worgit" with all 21 tables and ZERO rows.
 -- Same tables, constraints and triggers as worgit_schema.sql (tested on PostgreSQL 16).
--- Then run worgit_seed_required.sql once (5 interests, Lobby, 5 interest rooms).
+-- Then run worgit_seed_required.sql once (5 interests, Lobby, 5 interest rooms)
+-- and db/avatar_catalog.sql (the avatar list).
+-- Already have the database from before 2026-11-29? Do not run this file: run
+-- db/migrations/2026-11-29_avatars.sql instead (adds avatars without touching your data).
 --
 -- Spring Boot: add  ?currentSchema=worgit  to the JDBC URL.
 -- Start over at any time (deletes everything in the schema):
@@ -30,6 +33,16 @@ CREATE TABLE interest_options (
 );
 -- (no rows here: the five interests are in worgit_seed_required.sql)
 
+-- [D 2026-11-29] avatars anyone (except the System Administrator) can pick in My Profile.
+-- avatar_id is also the image file name in the app. Rows: db/avatar_catalog.sql.
+CREATE TABLE avatar_options (
+  avatar_id    text PRIMARY KEY CHECK (avatar_id ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
+  avatar_group text NOT NULL CHECK (avatar_group IN ('MALE', 'FEMALE', 'NEUTRAL')),
+  label        text NOT NULL CHECK (char_length(label) BETWEEN 1 AND 40),
+  sort_order   int  NOT NULL DEFAULT 0,
+  active       boolean NOT NULL DEFAULT true      -- false = no longer offered; people wearing it keep it
+);
+
 -- ---------- users (abstract User -> Student | Admin) --------------------
 -- Everyone logs in with user_id: student 'YY-XXXXX' (e.g. 23-10457), admin 'ADM-###'.  [C]
 -- password_hash holds a full BCrypt string (salt included); the diagram's separate
@@ -42,6 +55,13 @@ CREATE TABLE users (
   email         text NOT NULL,
   password_hash text NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
+  -- [D 2026-11-29] asked once after the first login; null = not answered. Only orders the avatar picker.
+  gender        text CONSTRAINT users_gender_check CHECK (gender IN ('MALE', 'FEMALE', 'PREFER_NOT_TO_SAY')),
+  -- null = the neutral default avatar
+  avatar_id     text CONSTRAINT users_avatar_id_fkey
+                     REFERENCES avatar_options (avatar_id) ON UPDATE CASCADE ON DELETE SET NULL,
+  -- the one-time "you can choose your avatar" notification was sent
+  avatar_notice_sent boolean NOT NULL DEFAULT false,
   CONSTRAINT chk_user_id_format CHECK (
         (user_type = 'STUDENT' AND user_id ~ '^[0-9]{2}-[0-9]{5}$')
      OR (user_type = 'ADMIN'   AND user_id ~ '^ADM-[0-9]+$')),
@@ -54,7 +74,6 @@ CREATE UNIQUE INDEX users_email_lower_uq ON users (lower(email));
 CREATE TABLE students (
   user_id             text PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
   bio                 text NOT NULL DEFAULT '' CHECK (char_length(bio) <= 150),
-  avatar_id           text,
   visible_in_matching boolean NOT NULL DEFAULT true      -- toggle shown ON in wireframe [A default]
 );
 
@@ -224,7 +243,8 @@ CREATE TABLE certificates (
 CREATE TABLE notifications (
   notification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   recipient_id    text NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-  type            text NOT NULL CHECK (type IN ('PEER_CONNECTION', 'APPLICATION', 'ACHIEVEMENT')),  -- [A]
+  type            text NOT NULL CONSTRAINT notifications_type_check
+                       CHECK (type IN ('PEER_CONNECTION', 'APPLICATION', 'ACHIEVEMENT', 'AVATAR')),  -- [A] + AVATAR [D]
   message         text NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   is_read         boolean NOT NULL DEFAULT false     -- diagram field is `read`
