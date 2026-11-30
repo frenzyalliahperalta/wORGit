@@ -97,4 +97,13 @@ class PeerServiceTest {
         assertThatThrownBy(() -> svc.matches(admin)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> svc.connect(admin, "25-00001")).isInstanceOf(ForbiddenException.class);
     }
+
+    @Test
+    void peerCardsShowEachStudentsCurrentAvatar() {
+        p.updateAvatar("25-00001", "female-01");
+        PeopleViews.PeerMatches m = svc.matches(andrea);
+        assertThat(m.matches()).extracting(PeopleViews.PeerCard::avatarId).containsExactly("female-01", null);
+        svc.connect(andrea, "25-00001");
+        assertThat(svc.matches(andrea).connected().get(0).avatarId()).isEqualTo("female-01");
+    }
 }

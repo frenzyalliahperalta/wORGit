@@ -67,6 +67,20 @@ public final class Permissions {
     }
 
     /**
+     * Avatars and the gender question: students, facilitators and advisers. The System Administrator only
+     * gets the new look, without an avatar.
+     */
+    public static void requireAvatarUser(AuthenticatedUser user) {
+        if (!hasAvatar(user.role())) {
+            throw new ForbiddenException();
+        }
+    }
+
+    public static boolean hasAvatar(Role role) {
+        return role != Role.SYSTEM_ADMINISTRATOR;
+    }
+
+    /**
      * The organizations a staff member may see: null means all of them (System Administrator),
      * otherwise the managed ones (possibly an empty set).
      */

@@ -1,8 +1,13 @@
 package edu.bsu.worgit.service;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.TextStyle;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
@@ -71,8 +76,32 @@ public class ReportService {
         List<EventViews.MyOrganization> mine = orgs.searchOrganizations(null, null, members.memberOrgIds(id)).stream()
                 .map(o -> new EventViews.MyOrganization(o.orgId(), o.name(), o.memberCount()))
                 .toList();
+        List<EventViews.WeekDay> week = week(id, today);
+        int weekPoints = week.stream().mapToInt(d -> d.points() == null ? 0 : d.points()).sum();
         return new EventViews.StudentDashboard(student.displayName(), statsOf(id), notifications.unreadCount(id),
-                updates, next, events.upcomingEventsOfMember(id, today, UPCOMING_EVENTS), mine);
+                updates, next, events.upcomingEventsOfMember(id, today, UPCOMING_EVENTS), mine, week, weekPoints);
+    }
+
+    /** Monday to Sunday of today's week. Days after today have no points yet (the chart stops at today). */
+    List<EventViews.WeekDay> week(String studentId, LocalDate today) {
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Map<LocalDate, EventRows.DailyActivity> done = stats.dailyActivity(studentId, monday, today, clock.getZone())
+                .stream()
+                .collect(Collectors.toMap(EventRows.DailyActivity::date, d -> d, (a, b) -> a));
+        List<EventViews.WeekDay> days = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            LocalDate date = monday.plusDays(i);
+            String label = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
+            if (date.isAfter(today)) {
+                days.add(new EventViews.WeekDay(date, label, null, 0, 0, 0));
+                continue;
+            }
+            EventRows.DailyActivity a = done.getOrDefault(date, new EventRows.DailyActivity(date, 0, 0, 0));
+            days.add(new EventViews.WeekDay(date, label,
+                    Rules.engagementScore(a.organizations(), a.messages(), a.peers()),
+                    a.organizations(), a.messages(), a.peers()));
+        }
+        return days;
     }
 
     public EventViews.EngagementReport report(AuthenticatedUser student) {

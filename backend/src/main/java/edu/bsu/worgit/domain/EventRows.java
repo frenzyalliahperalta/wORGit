@@ -46,6 +46,12 @@ public final class EventRows {
 
     public record StudentRef(String studentId, String fullName, String displayName) {}
 
+    /**
+     * What a student did on one day (Manila time), counted like the score: organizations joined that day
+     * (still a member), messages sent that day (still in the chat), peer connections made that day.
+     */
+    public record DailyActivity(LocalDate date, int organizations, int messages, int peers) {}
+
     public record OrgCount(UUID orgId, String name, int members) {}
 
     /** System Admin tiles (p25). */

@@ -7,6 +7,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import edu.bsu.worgit.domain.Gender;
 import edu.bsu.worgit.domain.PeopleRows;
 
 @Repository
@@ -21,7 +22,8 @@ public class JdbcProfileRepository implements ProfileRepository {
     @Override
     public Optional<PeopleRows.StudentProfile> findStudentProfile(String studentId) {
         Optional<PeopleRows.StudentProfile> base = jdbc.sql("""
-                SELECT u.user_id, u.full_name, u.display_name, u.email, s.bio, s.visible_in_matching
+                SELECT u.user_id, u.full_name, u.display_name, u.email, s.bio, s.visible_in_matching,
+                       u.gender, u.avatar_id
                   FROM students s
                   JOIN users u ON u.user_id = s.user_id
                  WHERE s.user_id = :id
@@ -34,7 +36,9 @@ public class JdbcProfileRepository implements ProfileRepository {
                         rs.getString("email"),
                         rs.getString("bio"),
                         rs.getBoolean("visible_in_matching"),
-                        List.of()))
+                        List.of(),
+                        Gender.parse(rs.getString("gender")).orElse(null),
+                        rs.getString("avatar_id")))
                 .optional();
         if (base.isEmpty()) {
             return Optional.empty();
@@ -45,7 +49,7 @@ public class JdbcProfileRepository implements ProfileRepository {
                 .list();
         PeopleRows.StudentProfile p = base.get();
         return Optional.of(new PeopleRows.StudentProfile(p.userId(), p.fullName(), p.displayName(), p.email(),
-                p.bio(), p.visibleInMatching(), interests));
+                p.bio(), p.visibleInMatching(), interests, p.gender(), p.avatarId()));
     }
 
     @Override

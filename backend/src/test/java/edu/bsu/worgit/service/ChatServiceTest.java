@@ -150,4 +150,18 @@ class ChatServiceTest {
 
         assertThatThrownBy(() -> svc.messages(andrea, p.lobbyId, 1L, 1L, null)).isInstanceOf(InvalidInputException.class);
     }
+
+    @Test
+    void messagesAndDirectRoomsShowTheCurrentAvatar() {
+        svc.send(mika, p.lobbyId, msg("hello"));
+        p.updateAvatar("25-00001", "male-01");
+        PeopleViews.MessageView seen = svc.messages(andrea, p.lobbyId, null, null, null).messages().get(0);
+        assertThat(seen.senderAvatarId()).isEqualTo("male-01");
+        PeopleViews.MessageView mine = svc.send(andrea, p.lobbyId, msg("hi"));
+        assertThat(mine.senderAvatarId()).isNull();
+        List<PeopleViews.RoomCard> rooms = svc.rooms(andrea);
+        assertThat(rooms.stream().filter(r -> r.type() == RoomType.PEER).map(PeopleViews.RoomCard::avatarId).toList())
+                .containsExactly("male-01");
+        assertThat(rooms.stream().filter(r -> r.type() != RoomType.PEER && r.avatarId() != null).toList()).isEmpty();
+    }
 }

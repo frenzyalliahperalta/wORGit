@@ -242,6 +242,13 @@ public class FakeWorld implements OrganizationRepository, MembershipRepository, 
         return ids;
     }
 
+    /** Organizations the student joined on that date and is still a member of. */
+    public int orgsJoinedOn(String studentId, LocalDate date) {
+        return (int) memberships.values().stream()
+                .filter(m -> date.equals(m.get(studentId)))
+                .count();
+    }
+
     @Override
     public void addMember(UUID orgId, String studentId, LocalDate joinedOn) {
         memberships.computeIfAbsent(orgId, k -> new LinkedHashMap<>()).put(studentId, joinedOn);

@@ -61,10 +61,21 @@ public final class EventViews {
 
     public record MyOrganization(UUID orgId, String name, int memberCount) {}
 
-    /** updates: the latest 3 notifications (View all opens ST-09). nextBadge null once every badge is earned. */
+    /**
+     * One day of the weekly chart (Monday to Sunday of the current week, Manila time). points uses the score
+     * formula (organizations x 10 + messages x 2 + peers x 5) on what happened that day; it is left out for
+     * days after today.
+     */
+    public record WeekDay(LocalDate date, String day, Integer points, int organizations, int messages, int peers) {}
+
+    /**
+     * updates: the latest 3 notifications (View all opens ST-09). nextBadge null once every badge is earned.
+     * week: always 7 days, Monday first; weekPoints: their total so far.
+     */
     public record StudentDashboard(String displayName, Stats stats, int unreadNotifications,
                                    List<PeopleViews.NotificationView> updates, NextBadge nextBadge,
-                                   List<EventRows.UpcomingEvent> upcomingEvents, List<MyOrganization> myOrganizations) {}
+                                   List<EventRows.UpcomingEvent> upcomingEvents, List<MyOrganization> myOrganizations,
+                                   List<WeekDay> week, int weekPoints) {}
 
     // ---------- ST-06 ----------
 

@@ -35,7 +35,7 @@ public class JdbcPeerRepository implements PeerRepository {
                      conn AS (SELECT CASE WHEN student_a_id = :me THEN student_b_id ELSE student_a_id END AS peer_id
                                 FROM peer_connections
                                WHERE :me IN (student_a_id, student_b_id))
-                SELECT s.user_id, u.display_name, s.visible_in_matching,
+                SELECT s.user_id, u.display_name, u.avatar_id, s.visible_in_matching,
                        coalesce(array_agg(si.interest ORDER BY si.interest)
                                 FILTER (WHERE si.interest IN (SELECT interest FROM mine)), '{}') AS shared,
                        (s.user_id IN (SELECT peer_id FROM conn)) AS connected,
@@ -47,7 +47,7 @@ public class JdbcPeerRepository implements PeerRepository {
                   JOIN users u ON u.user_id = s.user_id
                   LEFT JOIN student_interests si ON si.user_id = s.user_id
                  WHERE s.user_id <> :me
-                 GROUP BY s.user_id, u.display_name, s.visible_in_matching
+                 GROUP BY s.user_id, u.display_name, u.avatar_id, s.visible_in_matching
                 HAVING s.user_id IN (SELECT peer_id FROM conn)
                     OR (s.visible_in_matching
                         AND count(si.interest) FILTER (WHERE si.interest IN (SELECT interest FROM mine)) > 0)
@@ -61,7 +61,8 @@ public class JdbcPeerRepository implements PeerRepository {
                             toList(rs.getArray("shared")),
                             rs.getBoolean("visible_in_matching"),
                             connected,
-                            connected ? rs.getObject("room_id", UUID.class) : null);
+                            connected ? rs.getObject("room_id", UUID.class) : null,
+                            rs.getString("avatar_id"));
                 })
                 .list();
     }

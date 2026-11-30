@@ -136,6 +136,12 @@ public final class Messages {
                 + (certificates == 1 ? "" : "s") + " would be deleted.";
     }
 
+    // ---- avatars (ASSUMED wording) ----
+    public static final String AVATAR_NOTICE =
+            "You can now choose your avatar. Pick any avatar you like in My Profile.";
+    public static final String AVATAR_UNKNOWN = "Choose an avatar from the list.";
+    public static final String GENDER_INVALID = "Choose Male, Female or Prefer not to say.";
+
     public static String orgTextTooLong(String label) {
         return label + " must be 250 characters or fewer";
     }

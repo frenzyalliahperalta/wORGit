@@ -85,6 +85,6 @@ public class PeerService {
 
     private static PeopleViews.PeerCard card(PeopleRows.PeerCandidate c) {
         return new PeopleViews.PeerCard(c.studentId(), c.displayName(), c.sharedInterests(),
-                c.sharedInterests().size(), c.connected(), c.roomId());
+                c.sharedInterests().size(), c.connected(), c.roomId(), c.avatarId());
     }
 }

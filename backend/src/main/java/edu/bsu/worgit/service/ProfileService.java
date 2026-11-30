@@ -56,6 +56,6 @@ public class ProfileService {
     private PeopleViews.MyProfile toView(PeopleRows.StudentProfile p) {
         List<String> all = orgs.allowedInterests().stream().sorted().toList();
         return new PeopleViews.MyProfile(p.userId(), p.fullName(), p.displayName(), p.email(), p.bio(),
-                p.interests(), p.visibleInMatching(), all);
+                p.interests(), p.visibleInMatching(), all, p.avatarId(), p.gender());
     }
 }

@@ -1,6 +1,7 @@
 package edu.bsu.worgit.repository;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,29 @@ public class JdbcStatsRepository implements StatsRepository {
                 .query((rs, n) -> new EventRows.StudentStats(rs.getInt("orgs"), rs.getInt("messages"),
                         rs.getInt("peers"), rs.getInt("joined"), rs.getInt("attended")))
                 .single();
+    }
+
+    @Override
+    public List<EventRows.DailyActivity> dailyActivity(String studentId, LocalDate from, LocalDate to, ZoneId zone) {
+        return jdbc.sql("""
+                SELECT d.day::date AS day,
+                       (SELECT count(*) FROM org_members
+                         WHERE student_id = :s AND joined_on = d.day::date) AS orgs,
+                       (SELECT count(*) FROM chat_messages
+                         WHERE sender_id = :s AND (sent_at AT TIME ZONE :tz)::date = d.day::date) AS messages,
+                       (SELECT count(*) FROM peer_connections
+                         WHERE :s IN (student_a_id, student_b_id)
+                           AND (connected_at AT TIME ZONE :tz)::date = d.day::date) AS peers
+                  FROM generate_series(CAST(:from AS date), CAST(:to AS date), interval '1 day') AS d(day)
+                 ORDER BY d.day
+                """)
+                .param("s", studentId)
+                .param("from", from)
+                .param("to", to)
+                .param("tz", zone.getId())
+                .query((rs, n) -> new EventRows.DailyActivity(rs.getObject("day", LocalDate.class),
+                        rs.getInt("orgs"), rs.getInt("messages"), rs.getInt("peers")))
+                .list();
     }
 
     @Override

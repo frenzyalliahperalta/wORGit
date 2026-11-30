@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import edu.bsu.worgit.domain.AuthenticatedUser;
+import edu.bsu.worgit.domain.AvatarRows;
 import edu.bsu.worgit.domain.Capability;
 import edu.bsu.worgit.domain.Messages;
 import edu.bsu.worgit.domain.Permissions;
@@ -15,6 +16,7 @@ import edu.bsu.worgit.domain.Rules;
 import edu.bsu.worgit.domain.UserAccount;
 import edu.bsu.worgit.exception.InvalidPasswordException;
 import edu.bsu.worgit.exception.NotFoundException;
+import edu.bsu.worgit.repository.AvatarRepository;
 import edu.bsu.worgit.repository.OrganizationRepository;
 import edu.bsu.worgit.repository.ProfileRepository;
 import edu.bsu.worgit.repository.UserRepository;
@@ -27,13 +29,15 @@ public class AccountService {
     private final ProfileRepository profiles;
     private final OrganizationRepository orgs;
     private final PasswordEncoder encoder;
+    private final AvatarRepository avatars;
 
     public AccountService(UserRepository users, ProfileRepository profiles, OrganizationRepository orgs,
-                          PasswordEncoder encoder) {
+                          PasswordEncoder encoder, AvatarRepository avatars) {
         this.users = users;
         this.profiles = profiles;
         this.orgs = orgs;
         this.encoder = encoder;
+        this.avatars = avatars;
     }
 
     /**
@@ -62,8 +66,13 @@ public class AccountService {
                 : orgs.searchOrganizations(null, null, account.managedOrgIds()).stream()
                         .map(o -> new PeopleViews.OrgRef(o.orgId(), o.name()))
                         .toList();
+        boolean avatarEnabled = Permissions.hasAvatar(account.role());
+        AvatarRows.AvatarState avatar = avatarEnabled
+                ? avatars.findState(account.userId()).orElse(AvatarRows.AvatarState.NONE)
+                : AvatarRows.AvatarState.NONE;
         return new PeopleViews.AdminProfile(account.userId(), account.fullName(), account.displayName(),
-                account.email(), account.role().name(), all, managed);
+                account.email(), account.role().name(), all, managed, avatarEnabled, avatar.avatarId(),
+                avatar.gender());
     }
 
     /** Only the display name can change; role and organizations are read-only (p37). */

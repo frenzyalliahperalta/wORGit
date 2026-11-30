@@ -1,4 +1,4 @@
-# wORGit backend (slices 1A to 1D)
+# wORGit backend (slices 1A to 1D, plus the avatar update of 29 Nov)
 
 Spring Boot 3.5 / Java 17, Spring JDBC, PostgreSQL on Supabase, JWT. No registration anywhere:
 the owner inserts every account (see `worgit_accounts.sql`).
@@ -10,6 +10,9 @@ the owner inserts every account (see `worgit_accounts.sql`).
   notifications, admin profile (below).
 - **1D**: events, participants and attendance, certificates, achievements, the engagement report, the
   student and staff dashboards, and the student summary (below).
+- **Avatar update (29 Nov)**: avatars for students, facilitators and advisers (chosen freely in My Profile,
+  no unlocking), the gender question after the first login, a one-time "choose your avatar" notification,
+  avatars on profiles, peer cards and chat, and the weekly chart on ST-01 (below).
 - Not built yet: logo/cover upload to Supabase Storage (needs the bucket settings); then the app screens
   (slices 2 to 5).
 
@@ -81,12 +84,44 @@ Staff (`/api/admin/...`)
 | `POST /events/{id}/certificates/{studentId}`, `POST /events/{id}/certificates` | AD-11 Generate / Generate for all attendees | same |
 | `GET /certificates/{certificateId}` | AD-11 View | same |
 
+## Endpoints added in the avatar update (29 Nov)
+The same three calls exist under `/api/student/...` (students) and `/api/admin/...` (facilitators and advisers;
+the System Administrator gets 403 `ACCESS_DENIED`). Each answers the picker:
+`{avatarId, gender, avatars: [{avatarId, group, label}]}` (`avatarId`/`gender` left out = neutral default /
+not answered; the group matching the gender comes first, every active avatar can be chosen).
+
+| Call | What |
+|---|---|
+| `GET /avatars` | the picker |
+| `PUT /profile/avatar` `{avatarId}` | choose any active avatar; `null` = back to the neutral default; anything else is 400 "Choose an avatar from the list." |
+| `PUT /profile/gender` `{gender}` | `MALE`, `FEMALE` or `PREFER_NOT_TO_SAY`; anything else is 400 "Choose Male, Female or Prefer not to say." |
+
+Changed answers (fields only added, nothing renamed or removed):
+- `POST /api/auth/login`: `user` gains `avatarEnabled` (false only for the System Administrator), `avatarId`,
+  `gender`. The first successful login of a student, facilitator or adviser sends one notification of type
+  `AVATAR`: "You can now choose your avatar. Pick any avatar you like in My Profile." (also to accounts that existed
+  before the update). Logging in never fails because of avatars: if the avatar columns cannot be read (for example
+  before the migration), the login still succeeds with the neutral default.
+- `GET /api/student/profile`: `avatarId`, `gender`. `GET /api/admin/profile`: `avatarEnabled`, `avatarId`, `gender`.
+- `GET /api/student/peers`: every card has `avatarId`.
+- `GET /api/student/chats`: Direct rooms have `avatarId` (the other student's). Messages (student chat and
+  moderation) have `senderAvatarId`, the sender's current avatar.
+- `GET /api/student/dashboard`: `week` (7 days, Monday first: `date`, `day`, `points`, `organizations`,
+  `messages`, `peers`; `points` left out after today) and `weekPoints`. Points use the score formula
+  (organizations x 10 + messages x 2 + peers x 5) on what happened that day in Manila time, so a week with all of a
+  student's activity adds up to their score.
+
+Database: run `db/migrations/2026-11-29_avatars.sql` once on the existing Supabase database, then
+`db/avatar_catalog.sql`. Fresh installs get the same structure from `db/worgit_schema_empty.sql`.
+
 Scope: a System Administrator sees every organization; a Facilitator or Adviser only the ones in
 `admin_managed_orgs`. An out-of-scope request answers 403 `ACCESS_DENIED`.
 
 ## Run
 1. Run the SQL files in order: `db/worgit_schema_empty.sql`, `worgit_seed_required.sql`,
-   `worgit_seed_organizations.sql`, `worgit_accounts.sql`.
+   `db/avatar_catalog.sql`, `worgit_seed_organizations.sql`, `worgit_accounts.sql`.
+   A database made before 29 Nov: run `db/migrations/2026-11-29_avatars.sql`, then `db/avatar_catalog.sql`
+   (keeps every row; stops without changing anything if `students.avatar_id` holds values).
 2. Set environment variables (never commit them):
    - `WORGIT_DB_URL` e.g. `jdbc:postgresql://HOST:5432/postgres?currentSchema=worgit`
      (transaction pooler: add `&prepareThreshold=0`)
@@ -189,6 +224,22 @@ Supabase was built from.
   be changed.", "Events can only be deleted up to 3 days before their date.", "Cannot delete {title}: {n} issued
   certificate(s) would be deleted."
 
+## ASSUMED in the avatar update (your answers of 29 Nov)
+- Avatars live on `users` (not `students`) so facilitators and advisers have one; `students.avatar_id`, which the
+  app never used, is removed. The neutral default is `avatar_id = NULL`, not a row.
+- Gender values MALE, FEMALE, PREFER_NOT_TO_SAY; null until answered. It only orders the picker (no answer or
+  PREFER_NOT_TO_SAY lists NEUTRAL first). It can be changed again later through the same call.
+- Retired avatars (`active = false`) stay on people who wear them but are not offered or accepted again.
+- The weekly chart counts what still exists (a deleted message or a left organization no longer counts), like the
+  score. Organization joins use `org_members.joined_on` (the database fills it with the Manila date, since the
+  connection runs `SET TIME ZONE 'Asia/Manila'`).
+- The avatar list in `db/avatar_catalog.sql` matches your art: Default Female, Female 1, Female 2 (female-00 to
+  02) and Default Male, Male 1, Male 2 (male-00 to 02). Ids must match the image file names in the app.
+  Everyone starts with the neutral picture (avatar_id NULL), not a gendered default, so gender never shows to
+  others unless the person picks an avatar.
+- Not changed: org member, application, payment, event and student summary lists keep initials (you listed
+  sidebar, My Profile, Peer Matching and chat).
+
 ## Open
 - Whether a Facilitator may remove members of their organizations (denied until decided).
 - Logo and cover upload: needs your Supabase Storage bucket name and whether it is public.
@@ -200,6 +251,8 @@ Slice 1D: `powershell -ExecutionPolicy Bypass -File scripts\smoke-1d.ps1` (creat
 asks before the permanent attendance and certificate step).
 Slice 1C: `powershell -ExecutionPolicy Bypass -File scripts\smoke-1c.ps1` (same three accounts; posts one Lobby
 message and deletes it; changes no password; asks before the permanent Connect).
+Avatar update: `powershell -ExecutionPolicy Bypass -File scripts\smoke-avatars.ps1` (25-09041, ADM-001 or `-StaffId <id>`, ADM-002;
+puts avatars back afterwards; logging in sends each account its one-time avatar notice).
 
 ## Verification status
 Slice 1A compiled and passed all 61 tests on the owner's machine and logged in against Supabase.
@@ -213,3 +266,8 @@ Slice 1C then passed the real `mvn test` (154 tests) and its smoke script agains
 Slice 1D: all main code compiles against stand-ins for Spring; 147 service and domain tests pass against stand-ins
 for JUnit and AssertJ; every 1D SQL statement was run against this schema on a local PostgreSQL 16. Not yet run:
 the real `mvn test`, the JDBC code through the real driver, the controllers, and smoke-1d.ps1.
+Avatar update: all main code compiles against stand-ins for Spring; 165 service and domain tests pass against
+stand-ins for JUnit and AssertJ, plus the 12 AuthService tests (5 new) against stand-ins for the JWT classes.
+The migration was run on a copy of the old schema (twice, plus once on a fresh install) and gives exactly the
+columns and constraints of the new `worgit_schema_empty.sql`; every new or changed SQL statement was run on
+PostgreSQL 16 with sample data. Not yet run: the real `mvn test`, the migration on Supabase, smoke-avatars.ps1.

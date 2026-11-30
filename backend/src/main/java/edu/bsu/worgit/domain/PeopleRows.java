@@ -8,9 +8,13 @@ import java.util.UUID;
 public final class PeopleRows {
     private PeopleRows() {}
 
-    /** A student's own profile (users + students + student_interests). Interests are sorted by name. */
+    /**
+     * A student's own profile (users + students + student_interests). Interests are sorted by name.
+     * gender null = not answered; avatarId null = the neutral default avatar.
+     */
     public record StudentProfile(String userId, String fullName, String displayName, String email, String bio,
-                                 boolean visibleInMatching, List<String> interests) {}
+                                 boolean visibleInMatching, List<String> interests, Gender gender,
+                                 String avatarId) {}
 
     /**
      * Another student for ST-04: either visible in matching with at least one shared interest (Matches tab),
@@ -18,7 +22,7 @@ public final class PeopleRows {
      * when connected.
      */
     public record PeerCandidate(String studentId, String displayName, List<String> sharedInterests,
-                                boolean visibleInMatching, boolean connected, UUID roomId) {
+                                boolean visibleInMatching, boolean connected, UUID roomId, String avatarId) {
 
         public boolean isMatch() {
             return visibleInMatching && !sharedInterests.isEmpty();
@@ -41,12 +45,14 @@ public final class PeopleRows {
     /**
      * A room in a chat list. title is the organization's current name for organization rooms and the
      * other student's display name for Direct rooms (as seen by the viewer). last* are null in an empty room.
+     * avatarId: the other student's avatar, Direct rooms only (null = neutral default).
      */
     public record RoomListing(Room room, String title, String lastSenderName, String lastMessage,
-                              Instant lastSentAt) {}
+                              Instant lastSentAt, String avatarId) {}
 
+    /** senderAvatarId: the sender's current avatar (null = neutral default). */
     public record ChatMessage(long id, UUID roomId, String senderId, String senderName, String message,
-                              Instant sentAt) {}
+                              Instant sentAt, String senderAvatarId) {}
 
     public record Notification(UUID notificationId, NotificationType type, String message, Instant createdAt,
                                boolean read) {}

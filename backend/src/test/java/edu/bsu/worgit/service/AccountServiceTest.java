@@ -17,6 +17,7 @@ import edu.bsu.worgit.exception.InvalidPasswordException;
 import edu.bsu.worgit.exception.InvalidProfileException;
 import edu.bsu.worgit.support.FakePeople;
 import edu.bsu.worgit.support.FakeWorld;
+import edu.bsu.worgit.domain.Gender;
 
 class AccountServiceTest {
 
@@ -40,7 +41,7 @@ class AccountServiceTest {
         charles = w.addStaff("ADM-002", Role.SYSTEM_ADMINISTRATOR);
         p.setPasswordHash("25-09041", encoder.encode("oldpassword"));
         p.setPasswordHash("ADM-001", encoder.encode("oldpassword"));
-        svc = new AccountService(w, p, w, encoder);
+        svc = new AccountService(w, p, w, encoder, p);
     }
 
     @Test
@@ -96,5 +97,19 @@ class AccountServiceTest {
     @Test
     void studentsHaveNoAdminProfile() {
         assertThatThrownBy(() -> svc.adminProfile(andrea)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void staffProfileShowsTheAvatarExceptForTheSystemAdministrator() {
+        p.updateAvatar("ADM-001", "neutral-01");
+        p.updateGender("ADM-001", Gender.FEMALE);
+        PeopleViews.AdminProfile me = svc.adminProfile(frenzy);
+        assertThat(me.avatarEnabled()).isTrue();
+        assertThat(me.avatarId()).isEqualTo("neutral-01");
+        assertThat(me.gender()).isEqualTo(Gender.FEMALE);
+        PeopleViews.AdminProfile admin = svc.adminProfile(charles);
+        assertThat(admin.avatarEnabled()).isFalse();
+        assertThat(admin.avatarId()).isNull();
+        assertThat(admin.gender()).isNull();
     }
 }

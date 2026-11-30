@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import edu.bsu.worgit.domain.AuthenticatedUser;
 import edu.bsu.worgit.service.AccountService;
+import edu.bsu.worgit.service.AvatarService;
+import edu.bsu.worgit.service.AvatarViews;
 import edu.bsu.worgit.service.ChatService;
 import edu.bsu.worgit.service.NotificationService;
 import edu.bsu.worgit.service.PeerService;
@@ -33,14 +35,16 @@ public class StudentPeopleController {
     private final PeerService peers;
     private final ChatService chats;
     private final NotificationService notifications;
+    private final AvatarService avatars;
 
     public StudentPeopleController(ProfileService profiles, AccountService accounts, PeerService peers,
-                                   ChatService chats, NotificationService notifications) {
+                                   ChatService chats, NotificationService notifications, AvatarService avatars) {
         this.profiles = profiles;
         this.accounts = accounts;
         this.peers = peers;
         this.chats = chats;
         this.notifications = notifications;
+        this.avatars = avatars;
     }
 
     // ---------- ST-08 ----------
@@ -61,6 +65,25 @@ public class StudentPeopleController {
     public void changePassword(@AuthenticationPrincipal AuthenticatedUser me,
                                @RequestBody PeopleViews.PasswordChange body) {
         accounts.changePassword(me, body);
+    }
+
+    // ---------- avatar and gender (ST-08 and the first-login question) ----------
+
+    @GetMapping("/avatars")
+    public AvatarViews.AvatarCatalog avatarCatalog(@AuthenticationPrincipal AuthenticatedUser me) {
+        return avatars.catalog(me);
+    }
+
+    @PutMapping("/profile/avatar")
+    public AvatarViews.AvatarCatalog chooseAvatar(@AuthenticationPrincipal AuthenticatedUser me,
+                                                  @RequestBody AvatarViews.AvatarInput body) {
+        return avatars.choose(me, body);
+    }
+
+    @PutMapping("/profile/gender")
+    public AvatarViews.AvatarCatalog setGender(@AuthenticationPrincipal AuthenticatedUser me,
+                                               @RequestBody AvatarViews.GenderInput body) {
+        return avatars.setGender(me, body);
     }
 
     // ---------- ST-04 ----------

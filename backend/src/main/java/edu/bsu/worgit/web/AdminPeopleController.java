@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import edu.bsu.worgit.domain.AuthenticatedUser;
 import edu.bsu.worgit.service.AccountService;
+import edu.bsu.worgit.service.AvatarService;
+import edu.bsu.worgit.service.AvatarViews;
 import edu.bsu.worgit.service.ChatModerationService;
 import edu.bsu.worgit.service.NotificationService;
 import edu.bsu.worgit.service.PeopleViews;
@@ -30,12 +32,14 @@ public class AdminPeopleController {
     private final AccountService accounts;
     private final ChatModerationService moderation;
     private final NotificationService notifications;
+    private final AvatarService avatars;
 
     public AdminPeopleController(AccountService accounts, ChatModerationService moderation,
-                                 NotificationService notifications) {
+                                 NotificationService notifications, AvatarService avatars) {
         this.accounts = accounts;
         this.moderation = moderation;
         this.notifications = notifications;
+        this.avatars = avatars;
     }
 
     // ---------- AD-12 ----------
@@ -56,6 +60,26 @@ public class AdminPeopleController {
     public void changePassword(@AuthenticationPrincipal AuthenticatedUser me,
                                @RequestBody PeopleViews.PasswordChange body) {
         accounts.changePassword(me, body);   // /api/admin/** already requires a staff role
+    }
+
+    // ---------- avatar and gender (AD-12 and the first-login question) ----------
+    // Facilitators and advisers only: the System Administrator gets 403 (AvatarService).
+
+    @GetMapping("/avatars")
+    public AvatarViews.AvatarCatalog avatarCatalog(@AuthenticationPrincipal AuthenticatedUser me) {
+        return avatars.catalog(me);
+    }
+
+    @PutMapping("/profile/avatar")
+    public AvatarViews.AvatarCatalog chooseAvatar(@AuthenticationPrincipal AuthenticatedUser me,
+                                                  @RequestBody AvatarViews.AvatarInput body) {
+        return avatars.choose(me, body);
+    }
+
+    @PutMapping("/profile/gender")
+    public AvatarViews.AvatarCatalog setGender(@AuthenticationPrincipal AuthenticatedUser me,
+                                               @RequestBody AvatarViews.GenderInput body) {
+        return avatars.setGender(me, body);
     }
 
     // ---------- AD-08 ----------

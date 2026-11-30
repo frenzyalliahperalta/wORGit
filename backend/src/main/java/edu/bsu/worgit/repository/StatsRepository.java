@@ -1,6 +1,7 @@
 package edu.bsu.worgit.repository;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -12,6 +13,9 @@ public interface StatsRepository {
 
     /** Event counts only include events dated on or before upTo. */
     EventRows.StudentStats studentStats(String studentId, LocalDate upTo);
+
+    /** One row per day from `from` to `to` (both included, oldest first); days are local to `zone`. */
+    List<EventRows.DailyActivity> dailyActivity(String studentId, LocalDate from, LocalDate to, ZoneId zone);
 
     EventRows.CampusTotals campusTotals();
 

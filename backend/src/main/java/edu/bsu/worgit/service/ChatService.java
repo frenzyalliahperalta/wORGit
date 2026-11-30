@@ -131,8 +131,9 @@ public class ChatService {
         PeopleRows.Room room = l.room();
         PeopleViews.LastMessage last = locked || l.lastMessage() == null ? null
                 : new PeopleViews.LastMessage(l.lastSenderName(), l.lastMessage(), l.lastSentAt());
+        String avatarId = room.type() == RoomType.PEER ? l.avatarId() : null;
         return new PeopleViews.RoomCard(room.roomId(), room.type(), l.title(), room.interest(), room.orgId(),
-                locked, lockedMessage, last);
+                locked, lockedMessage, last, avatarId);
     }
 
     static PeopleViews.MessagePage page(ChatRepository chats, PeopleRows.Room room, String title, String viewerId,
@@ -157,6 +158,6 @@ public class ChatService {
 
     static PeopleViews.MessageView view(PeopleRows.ChatMessage m, String viewerId) {
         return new PeopleViews.MessageView(m.id(), m.senderId(), m.senderName(), m.message(), m.sentAt(),
-                m.senderId().equals(viewerId));
+                m.senderId().equals(viewerId), m.senderAvatarId());
     }
 }

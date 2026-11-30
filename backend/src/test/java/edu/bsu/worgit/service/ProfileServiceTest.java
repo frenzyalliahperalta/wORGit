@@ -15,6 +15,7 @@ import edu.bsu.worgit.exception.InvalidInputException;
 import edu.bsu.worgit.exception.InvalidProfileException;
 import edu.bsu.worgit.support.FakePeople;
 import edu.bsu.worgit.support.FakeWorld;
+import edu.bsu.worgit.domain.Gender;
 
 class ProfileServiceTest {
 
@@ -87,5 +88,16 @@ class ProfileServiceTest {
     void staffHaveNoStudentProfile() {
         AuthenticatedUser adviser = w.addStaff("ADM-003", Role.FACULTY_ADVISER);
         assertThatThrownBy(() -> svc.get(adviser)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void profileShowsTheAvatarAndGender() {
+        assertThat(svc.get(andrea).avatarId()).isNull();
+        assertThat(svc.get(andrea).gender()).isNull();
+        p.updateAvatar("25-09041", "female-02");
+        p.updateGender("25-09041", Gender.PREFER_NOT_TO_SAY);
+        PeopleViews.MyProfile me = svc.update(andrea, input("Andrea", "", List.of("Technology"), null));
+        assertThat(me.avatarId()).isEqualTo("female-02");
+        assertThat(me.gender()).isEqualTo(Gender.PREFER_NOT_TO_SAY);
     }
 }
